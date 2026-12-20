@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TuneBox</title>
+<meta name="claude:search" content="TuneBox is a personal music player. Add audio files from your device, keep them in an in-app library, build your own playlists, and play them with shuffle and repeat. A bass slider with presets boosts or cuts the low end. Dark, phone-friendly design, like a small Spotify or Winamp.">
+<style>
+:root{--bg:#0e0f13;--panel:#171922;--panel2:#1f2230;--line:#2a2e3f;--txt:#eceef6;--mute:#8b90a6;--acc:#7c5cff;--acc2:#22d3ee;--bad:#ff5d73}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:760px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 14px 270px}
+header{display:flex;align-items:center;justify-content:space-between;margin:6px 0 14px}
+h1{font-size:22px;margin:0;letter-spacing:.3px;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tabs{display:flex;gap:6px;background:var(--panel);padding:4px;border-radius:12px;margin-bottom:14px}
+.tab{flex:1;padding:9px;border-radius:9px;color:var(--mute);font-weight:600}
+.tab.on{background:var(--panel2);color:var(--txt)}
+.btn{background:var(--acc);color:#fff;padding:9px 14px;border-radius:10px;font-weight:600}
+.btn.ghost{background:var(--panel2);color:var(--txt)}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn.danger{background:var(--bad)}
+.row{display:flex;gap:8px;align-items:center}
+.search{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--mute);margin-bottom:14px}
+.drop.over{border-color:var(--acc);color:var(--txt);background:#7c5cff14}
+.drop b{color:var(--txt)}
+.notice{background:#ffb02033;border:1px solid #ffb02066;padding:8px 12px;border-radius:10px;margin-bottom:12px;font-size:13px}
+.list{display:flex;flex-direction:column;gap:2px}
+.trk{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:10px}
+.trk:hover{background:var(--panel)}
+.trk.cur{background:var(--panel2)}
+.trk .ix{width:26px;text-align:center;color:var(--mute);font-size:13px;flex:none}
+.trk.cur .ix{color:var(--acc2)}
+.trk .meta{flex:1;min-width:0;text-align:left}
+.trk .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .sub{color:var(--mute);font-size:12px}
+.ib{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--mute);flex:none;font-size:16px}
+.ib:hover{background:var(--panel2);color:var(--txt)}
+.ib.conf{background:var(--bad);color:#fff;width:auto;padding:0 10px;font-size:12px}
+.empty{color:var(--mute);text-align:center;padding:30px 10px}
+.pl{display:flex;align-items:center;gap:12px;padding:12px;background:var(--panel);border-radius:12px;margin-bottom:8px;width:100%;text-align:left}
+.pl .art{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-size:20px;flex:none}
+.pl .t{font-weight:600}
+.pl .s{color:var(--mute);font-size:12px}
+.plhead{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.plhead input{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-weight:600;font-size:17px}
+</style>
+<div id="app">
+  <header><h1>TuneBox</h1><button class="btn" data-act="pick">+ Add music</button></header>
+  <div class="tabs"><button class="tab on" data-tab="library">Library</button><button class="tab" data-tab="playlists">Playlists</button></div>
+  <div id="notice"></div>
+  <div id="view"></div>
+  <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>
+</div>
+
+<style>
+#player{position:fixed;left:0;right:0;bottom:0;background:#12141cf2;backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px 14px max(12px,env(safe-area-inset-bottom))}
+#player .in{max-width:760px;margin:0 auto}
+#np{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+#npt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#npc{color:var(--mute);font-size:12px;flex:none}
+.seek{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--p,0%),var(--line) var(--p,0%))}
+input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:5px;border-radius:3px;background:var(--acc)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;margin-top:-6.5px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff}
+.ctl{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 4px}
+.ctl button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:19px;color:var(--mute)}
+.ctl button.on{color:var(--acc2)}
+.ctl button.big{width:56px;height:56px;background:var(--acc);color:#fff;font-size:22px}
+.ctl button.nx{color:var(--txt)}
+.under{display:flex;align-items:center;gap:10px}
+.under .vol{flex:1;display:flex;align-items:center;gap:6px;color:var(--mute)}
+.bassbtn{padding:7px 12px;border-radius:999px;background:var(--panel2);font-weight:600;font-size:13px;white-space:nowrap}
+.bassbtn.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff}
+#bass{display:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+#bass.open{display:block}
+#bass .top{display:flex;justify-content:space-between;align-items:baseline}
+#bass .big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+#bass label{font-size:12px;color:var(--mute);display:flex;justify-content:space-between}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.chip{padding:6px 11px;border-radius:999px;background:var(--panel2);font-size:13px}
+.chip.on{background:var(--acc);color:#fff}
+</style>
+<div id="player"><div class="in">
+  <div id="bass">
+    <div class="top"><span>Bass</span><span class="big" id="bassv">0 dB</span></div>
+    <input id="bassr" type="range" min="-10" max="20" step="1" value="0" aria-label="Bass amount">
+    <div class="chips" id="presets"></div>
+    <label><span>Bass range (where the boost kicks in)</span><span id="freqv">120 Hz</span></label>
+    <input id="freqr" type="range" min="50" max="250" step="5" value="120" aria-label="Bass frequency">
+  </div>
+  <div id="np"><span id="npt">Nothing playing</span><span id="npc"></span></div>
+  <div class="seek"><span id="cur">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="dur">0:00</span></div>
+  <div class="ctl">
+    <button id="shuf" title="Shuffle" aria-label="Shuffle">⇄</button>
+    <button class="nx" id="prev" aria-label="Previous">⏮</button>
+    <button class="big" id="play" aria-label="Play or pause">▶</button>
+    <button class="nx" id="next" aria-label="Next">⏭</button>
+    <button id="rep" title="Repeat" aria-label="Repeat">↻</button>
+  </div>
+  <div class="under">
+    <div class="vol"><span>🔈</span><input id="vol" type="range" min="0" max="100" value="90" aria-label="Volume"></div>
+    <button class="bassbtn" id="bassbtn">🔊 Bass</button>
+  </div>
+</div></div>
+
+<style>
+#sheetbg{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:10}
+#sheetbg.open{display:flex}
+#sheet{background:var(--panel);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px 16px max(18px,env(safe-area-inset-bottom));max-height:75vh;overflow:auto}
+#sheet h3{margin:0 0 10px;font-size:16px}
+.opt{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px;border-radius:10px;background:var(--panel2);margin-bottom:6px;text-align:left}
+.opt .ck{color:var(--acc2);font-weight:700}
+.newpl{display:flex;gap:8px;margin:10px 0}
+.newpl input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+</style>
+<div id="sheetbg"><div id="sheet"></div></div>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const fmt = t => { if (!isFinite(t)) return '0:00'; t = Math.floor(t); return Math.floor(t/60) + ':' + String(t%60).padStart(2,'0'); };
+const fsize = b => b > 1e6 ? (b/1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b/1e3)) + ' KB';
+
+/* ---------- storage: IndexedDB with in-memory fallback ---------- */
+let db = null, persist = false;
+let tracks = [], playlists = [];
+const openDB = () => new Promise((res, rej) => {
+  const r = indexedDB.open('tunebox', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('tracks', {keyPath:'id'}); r.result.createObjectStore('playlists', {keyPath:'id'}); };
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const idb = (store, mode, fn) => new Promise((res, rej) => {
+  const t = db.transaction(store, mode), s = t.objectStore(store), r = fn(s);
+  t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+});
+const save = async (store, rec) => { if (persist) try { await idb(store, 'readwrite', s => s.put(rec)); } catch (e) { warn(); } };
+const del = async (store, id) => { if (persist) try { await idb(store, 'readwrite', s => s.delete(id)); } catch (e) { warn(); } };
+const warn = () => { persist = false; showNotice(); };
+const showNotice = () => { $('#notice').innerHTML = persist ? '' : '<div class="notice">Saving is unavailable in this browser, so your music will be gone when you close the page.</div>'; };
+
+/* ---------- audio engine ---------- */
+const audio = new Audio(); audio.preload = 'auto';
+let actx, shelf, comp, outGain;
+function initAudio() {
+  if (actx) return actx.state === 'suspended' ? actx.resume() : null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  actx = new AC();
+  const src = actx.createMediaElementSource(audio);
+  shelf = actx.createBiquadFilter(); shelf.type = 'lowshelf';
+  comp = actx.createDynamicsCompressor();        // soft limiter so big bass doesn't clip
+  comp.threshold.value = -8; comp.knee.value = 12; comp.ratio.value = 8; comp.attack.value = 0.003; comp.release.value = 0.2;
+  outGain = actx.createGain();
+  src.connect(shelf); shelf.connect(comp); comp.connect(outGain); outGain.connect(actx.destination);
+  applyFX();
+}
+let bass = 0, freq = 120;
+function applyFX() { if (!shelf) return; shelf.gain.value = bass; shelf.frequency.value = freq; }
+
+/* ---------- settings ---------- */
+let shuffle = false, repeat = 0, volume = 0.9;
+try { const s = JSON.parse(localStorage.getItem('tunebox') || '{}'); bass = s.bass ?? 0; freq = s.freq ?? 120; shuffle = !!s.shuffle; repeat = s.repeat ?? 0; volume = s.volume ?? 0.9; } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('tunebox', JSON.stringify({bass, freq, shuffle, repeat, volume})); } catch (e) {} };
+
+/* ---------- playback state ---------- */
+let queue = [], qi = -1, curUrl = null, ctxLabel = '';
+const byId = id => tracks.find(t => t.id === id);
+const curTrack = () => qi >= 0 ? byId(queue[qi]) : null;
+
+async function playAt(i, q, label) {
+  if (q) { queue = q.slice(); ctxLabel = label || ''; }
+  if (i < 0 || i >= queue.length) return;
+  const t = byId(queue[i]); if (!t) return;
+  qi = i;
+  initAudio();
+  if (curUrl) URL.revokeObjectURL(curUrl);
+  curUrl = URL.createObjectURL(t.blob);
+  audio.src = curUrl;
+  try { await audio.play(); } catch (e) {}
+  updateNow(); renderView();
+  if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({title: t.name, artist: 'TuneBox'}); } catch (e) {}
+}
+function next(auto) {
+  if (!queue.length) return;
+  if (auto && repeat === 2) { audio.currentTime = 0; audio.play(); return; }
+  let i;
+  if (shuffle && queue.length > 1) { do { i = Math.floor(Math.random() * queue.length); } while (i === qi); }
+  else { i = qi + 1; if (i >= queue.length) { if (repeat === 1 || !auto) i = 0; else { audio.pause(); audio.currentTime = 0; updateNow(); return; } } }
+  playAt(i);
+}
+function prev() {
+  if (!queue.length) return;
+  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  playAt(qi > 0 ? qi - 1 : queue.length - 1);
+}
+function toggle() {
+  if (!curTrack()) { if (tracks.length) playAt(0, tracks.map(t => t.id), 'Library'); return; }
+  initAudio();
+  audio.paused ? audio.play().catch(() => {}) : audio.pause();
+}
+audio.addEventListener('ended', () => next(true));
+audio.addEventListener('play', updateNow);
+audio.addEventListener('pause', updateNow);
+audio.addEventListener('error', () => { if (audio.src) { $('#npt').textContent = "Can't play this file"; } });
+audio.addEventListener('loadedmetadata', () => { $('#dur').textContent = fmt(audio.duration); });
+let seeking = false;
+audio.addEventListener('timeupdate', () => {
+  $('#cur').textContent = fmt(audio.currentTime);
+  if (!seeking && audio.duration) setRange($('#seek'), audio.currentTime / audio.duration * 1000);
+});
+function setRange(el, v) { el.value = v; el.style.setProperty('--p', ((v - el.min) / (el.max - el.min) * 100) + '%'); }
+function updateNow() {
+  const t = curTrack();
+  $('#npt').textContent = t ? t.name : 'Nothing playing';
+  $('#npc').textContent = t ? (ctxLabel + ' · ' + (qi + 1) + '/' + queue.length) : '';
+  $('#play').textContent = (t && !audio.paused) ? '⏸' : '▶';
+  $('#shuf').classList.toggle('on', shuffle);
+  $('#rep').classList.toggle('on', repeat > 0);
+  $('#rep').textContent = repeat === 2 ? '🔂' : '↻';
+}
+if ('mediaSession' in navigator) try {
+  navigator.mediaSession.setActionHandler('play', toggle); navigator.mediaSession.setActionHandler('pause', toggle);
+  navigator.mediaSession.setActionHandler('previoustrack', prev); navigator.mediaSession.setActionHandler('nexttrack', () => next(false));
+} catch (e) {}
+
+/* ---------- controls ---------- */
+$('#play').onclick = toggle; $('#next').onclick = () => next(false); $('#prev').onclick = prev;
+$('#shuf').onclick = () => { shuffle = !shuffle; saveSettings(); updateNow(); };
+$('#rep').onclick = () => { repeat = (repeat + 1) % 3; saveSettings(); updateNow(); };
+const seekEl = $('#seek');
+seekEl.addEventListener('input', () => { seeking = true; setRange(seekEl, seekEl.value); $('#cur').textContent = fmt(seekEl.value / 1000 * (audio.duration || 0)); });
+seekEl.addEventListener('change', () => { if (audio.duration) audio.currentTime = seekEl.value / 1000 * audio.duration; seeking = false; });
+const volEl = $('#vol');
+volEl.addEventListener('input', () => { volume = volEl.value / 100; audio.volume = volume; setRange(volEl, volEl.value); saveSettings(); });
+
+const PRESETS = [['Flat', 0], ['Warm', 4], ['Punch', 8], ['Heavy', 13], ['Max', 18]];
+$('#presets').innerHTML = PRESETS.map(([n, v]) => `<button class="chip" data-v="${v}">${n}</button>`).join('');
+function syncBass() {
+  $('#bassv').textContent = (bass > 0 ? '+' : '') + bass + ' dB';
+  $('#freqv').textContent = freq + ' Hz';
+  setRange($('#bassr'), bass); setRange($('#freqr'), freq);
+  $('#bassbtn').textContent = '🔊 Bass ' + (bass > 0 ? '+' : '') + bass;
+  $('#bassbtn').classList.toggle('on', bass !== 0);
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', +c.dataset.v === bass));
+  applyFX(); saveSettings();
+}
+$('#bassr').addEventListener('input', e => { bass = +e.target.value; initAudio(); syncBass(); });
+$('#freqr').addEventListener('input', e => { freq = +e.target.value; syncBass(); });
+$('#presets').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { bass = +c.dataset.v; initAudio(); syncBass(); } });
+$('#bassbtn').onclick = () => $('#bass').classList.toggle('open');
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !/INPUT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); toggle(); }
+});
+
+/* ---------- adding files ---------- */
+const getDuration = blob => new Promise(res => {
+  const a = new Audio(), u = URL.createObjectURL(blob);
+  const done = d => { URL.revokeObjectURL(u); res(d); };
+  a.preload = 'metadata'; a.onloadedmetadata = () => done(a.duration); a.onerror = () => done(0); a.src = u;
+  setTimeout(() => done(0), 4000);
+});
+async function addFiles(files) {
+  const list = [...files].filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|flac|ogg|opus|weba)$/i.test(f.name));
+  if (!list.length) return;
+  for (const f of list) {
+    const dur = await getDuration(f);
+    const t = {id: uid(), name: f.name.replace(/\.[^.]+$/, ''), size: f.size, type: f.type, dur, added: Date.now(), blob: f};
+    tracks.push(t); await save('tracks', t);
+    renderView();
+  }
+}
+$('#file').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+
+/* ---------- views ---------- */
+let tab = 'library', openPl = null, filter = '', confirmId = null, renaming = false;
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.tab; openPl = null; confirmId = null; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); renderView(); });
+
+function trackRow(t, i, ctx) {
+  const cur = curTrack() && curTrack().id === t.id;
+  const inPl = ctx.pl;
+  const playing = cur && !audio.paused;
+  return `<div class="trk ${cur ? 'cur' : ''}" data-id="${t.id}">
+    <button class="ix" data-act="play" data-i="${i}">${playing ? '♪' : i + 1}</button>
+    <button class="meta" data-act="play" data-i="${i}"><div class="nm">${esc(t.name)}</div><div class="sub">${t.dur ? fmt(t.dur) + ' · ' : ''}${fsize(t.size)}</div></button>
+    ${inPl ? `<button class="ib" data-act="up" data-i="${i}" aria-label="Move up">↑</button><button class="ib" data-act="down" data-i="${i}" aria-label="Move down">↓</button>` : ''}
+    <button class="ib" data-act="addpl" aria-label="Add to playlist">＋</button>
+    ${inPl
+      ? `<button class="ib" data-act="rmpl" data-i="${i}" aria-label="Remove from playlist">✕</button>`
+      : (confirmId === t.id ? `<button class="ib conf" data-act="delete">Delete?</button>` : `<button class="ib" data-act="ask" aria-label="Delete file">🗑</button>`)}
+  </div>`;
+}
+
+function renderView() {
+  const v = $('#view'); const keep = document.activeElement && document.activeElement.id;
+  if (tab === 'library') {
+    const q = filter.trim().toLowerCase();
+    const shown = tracks.filter(t => !q || t.name.toLowerCase().includes(q));
+    v.innerHTML = `<div class="drop" id="drop"><b>Drop audio files here</b> or tap “Add music”.<br><span style="font-size:12px">${tracks.length} song${tracks.length === 1 ? '' : 's'} in your library</span></div>
+      ${tracks.length > 4 ? `<input class="search" id="q" placeholder="Search your library" value="${esc(filter)}">` : ''}
+      ${shown.length ? `<div class="row" style="margin-bottom:8px"><button class="btn sm" data-act="playall">▶ Play all</button><button class="btn sm ghost" data-act="shuffleall">⇄ Shuffle</button></div>` : ''}
+      <div class="list">${shown.length ? shown.map(t => trackRow(t, tracks.indexOf(t), {})).join('') : `<div class="empty">${tracks.length ? 'No matches.' : 'Your library is empty. Add some music to get started.'}</div>`}</div>`;
+    wireDrop();
+    const qi_ = $('#q'); if (qi_) qi_.oninput = e => { filter = e.target.value; renderView(); $('#q').focus(); $('#q').setSelectionRange(filter.length, filter.length); };
+  } else if (!openPl) {
+    v.innerHTML = `<div class="newpl"><input id="newname" placeholder="New playlist name"><button class="btn" data-act="newpl">Create</button></div>
+      ${playlists.length ? playlists.map(p => `<button class="pl" data-act="openpl" data-id="${p.id}"><div class="art">♫</div><div><div class="t">${esc(p.name)}</div><div class="s">${p.ids.filter(byId).length} songs</div></div></button>`).join('') : '<div class="empty">No playlists yet. Make one above, then add songs with the ＋ button.</div>'}`;
+  } else {
+    const p = playlists.find(x => x.id === openPl); if (!p) { openPl = null; return renderView(); }
+    const items = p.ids.map(byId).filter(Boolean);
+    v.innerHTML = `<div class="plhead"><button class="ib" data-act="back" aria-label="Back">←</button>
+      <input id="plname" value="${esc(p.name)}" aria-label="Playlist name">
+      <button class="btn sm danger" data-act="${confirmId === p.id ? 'delpl' : 'askpl'}">${confirmId === p.id ? 'Really delete?' : 'Delete'}</button></div>
+      ${items.length ? `<div class="row" style="margin-bottom:8px"><button class="btn sm" data-act="playpl">▶ Play</button><button class="btn sm ghost" data-act="shufpl">⇄ Shuffle</button></div>` : ''}
+      <div class="list">${items.length ? items.map((t, i) => trackRow(t, i, {pl: true})).join('') : '<div class="empty">This playlist is empty. Go to Library and tap ＋ on a song to add it here.</div>'}</div>`;
+    $('#plname').onchange = async e => { p.name = e.target.value.trim() || p.name; e.target.value = p.name; await save('playlists', p); };
+  }
+  if (keep === 'newname') $('#newname') && $('#newname').focus();
+}
+function wireDrop() {
+  const d = $('#drop'); if (!d) return;
+  ['dragenter', 'dragover'].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.remove('over'); }));
+  d.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+}
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { if (!e.target.closest('#drop')) { e.preventDefault(); if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); } });
+
+/* ---------- actions ---------- */
+async function createPlaylist(name) {
+  name = (name || '').trim(); if (!name) return null;
+  const p = {id: uid(), name, ids: []}; playlists.push(p); await save('playlists', p); return p;
+}
+async function removeTrack(id) {
+  if (curTrack() && curTrack().id === id) { audio.pause(); audio.removeAttribute('src'); queue = []; qi = -1; $('#cur').textContent = $('#dur').textContent = '0:00'; setRange($('#seek'), 0); }
+  tracks = tracks.filter(t => t.id !== id); await del('tracks', id);
+  for (const p of playlists) if (p.ids.includes(id)) { p.ids = p.ids.filter(x => x !== id); await save('playlists', p); }
+  queue = queue.filter(x => x !== id); updateNow();
+}
+function openSheet(trackId) {
+  const t = byId(trackId); if (!t) return;
+  const draw = () => {
+    $('#sheet').innerHTML = `<h3>Add “${esc(t.name)}” to…</h3>
+      ${playlists.map(p => `<button class="opt" data-pid="${p.id}"><span>${esc(p.name)}</span><span class="ck">${p.ids.includes(trackId) ? '✓ Added' : ''}</span></button>`).join('')}
+      <div class="newpl"><input id="shname" placeholder="New playlist"><button class="btn" id="shnew">Create + add</button></div>
+      <button class="btn ghost" style="width:100%" id="shclose">Done</button>`;
+    $('#sheet').querySelectorAll('.opt').forEach(b => b.onclick = async () => {
+      const p = playlists.find(x => x.id === b.dataset.pid);
+      p.ids = p.ids.includes(trackId) ? p.ids.filter(x => x !== trackId) : [...p.ids, trackId];
+      await save('playlists', p); draw();
+    });
+    $('#shnew').onclick = async () => { const p = await createPlaylist($('#shname').value); if (p) { p.ids.push(trackId); await save('playlists', p); draw(); } };
+    $('#shclose').onclick = closeSheet;
+  };
+  draw(); $('#sheetbg').classList.add('open');
+}
+const closeSheet = () => { $('#sheetbg').classList.remove('open'); renderView(); };
+$('#sheetbg').addEventListener('click', e => { if (e.target.id === 'sheetbg') closeSheet(); });
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, i = +b.dataset.i, row = b.closest('.trk'), id = row && row.dataset.id;
+  const pl = playlists.find(x => x.id === openPl);
+  if (act === 'pick') $('#file').click();
+  else if (act === 'play') {
+    if (tab === 'library') playAt(i, tracks.map(t => t.id), 'Library');
+    else playAt(i, pl.ids.filter(byId), pl.name);
+  }
+  else if (act === 'playall') playAt(0, tracks.map(t => t.id), 'Library');
+  else if (act === 'shuffleall') { shuffle = true; saveSettings(); const ids = tracks.map(t => t.id); playAt(Math.floor(Math.random() * ids.length), ids, 'Library'); }
+  else if (act === 'playpl') playAt(0, pl.ids.filter(byId), pl.name);
+  else if (act === 'shufpl') { shuffle = true; saveSettings(); const ids = pl.ids.filter(byId); playAt(Math.floor(Math.random() * ids.length), ids, pl.name); }
+  else if (act === 'addpl') openSheet(id);
+  else if (act === 'ask') { confirmId = id; renderView(); setTimeout(() => { if (confirmId === id) { confirmId = null; renderView(); } }, 3500); }
+  else if (act === 'delete') { confirmId = null; await removeTrack(id); renderView(); }
+  else if (act === 'rmpl') { pl.ids.splice(pl.ids.indexOf(id), 1); await save('playlists', pl); renderView(); }
+  else if (act === 'up' || act === 'down') {
+    const ids = pl.ids.filter(byId), j = act === 'up' ? i - 1 : i + 1;
+    if (j >= 0 && j < ids.length) { [ids[i], ids[j]] = [ids[j], ids[i]]; pl.ids = ids; await save('playlists', pl); renderView(); }
+  }
+  else if (act === 'newpl') { const p = await createPlaylist($('#newname').value); if (p) { openPl = p.id; } renderView(); }
+  else if (act === 'openpl') { openPl = b.dataset.id; confirmId = null; renderView(); }
+  else if (act === 'back') { openPl = null; confirmId = null; renderView(); }
+  else if (act === 'askpl') { confirmId = pl.id; renderView(); setTimeout(() => { if (confirmId === pl.id) { confirmId = null; renderView(); } }, 3500); }
+  else if (act === 'delpl') { playlists = playlists.filter(x => x.id !== pl.id); await del('playlists', pl.id); openPl = null; confirmId = null; renderView(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'newname') document.querySelector('[data-act=newpl]').click(); });
+
+/* ---------- boot ---------- */
+(async () => {
+  try {
+    db = await openDB(); persist = true;
+    tracks = (await idb('tracks', 'readonly', s => s.getAll())) || [];
+    playlists = (await idb('playlists', 'readonly', s => s.getAll())) || [];
+    tracks.sort((a, b) => a.added - b.added);
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  } catch (e) { persist = false; }
+  showNotice();
+  audio.volume = volume; volEl.value = volume * 100; setRange(volEl, volEl.value);
+  syncBass(); updateNow(); renderView();
+})();
+})();
+</script>
+</body>
+</html>
